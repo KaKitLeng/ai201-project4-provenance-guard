@@ -50,7 +50,7 @@ their combination is more informative than either alone.
 Combined `confidence = (0.65 * llm_score) + (0.35 * style_score)`, then a **disagreement
 guard** is applied:
 
-> If `abs(llm_score - style_score) > 0.40`, the two signals strongly disagree. In that case
+> If `abs(llm_score - style_score) > 0.50`, the two signals strongly disagree. In that case
 > the combined score is pulled toward 0.5 (clamped into the "uncertain" band, never allowed
 > to reach the "AI" band on disagreement alone).
 
@@ -193,6 +193,16 @@ label; the full decision is written to the audit log and returned to the caller.
 enters at `POST /appeal` with the original `content_id`, flips that submission's status to
 `under_review`, and logs the creator's reasoning beside the original decision for a human
 reviewer, with no automated re-classification.
+
+**Storage:** SQLite (Python's built-in `sqlite3`), one row per submission in an audit table.
+Chosen over a flat JSON log because the appeal flow needs to look up a submission by
+`content_id` and mutate its status from `classified` to `under_review`, which is a natural fit
+for a keyed table rather than an append-only file. The audit log and the submission record are
+the same table: each row is created at submission time and updated in place when an appeal is
+filed. The schema starts minimal in Milestone 3 (`content_id`, `creator_id`, `timestamp`,
+`attribution`, `confidence`, `llm_score`, `status`) and is extended via `ALTER TABLE` to add
+`style_score` in Milestone 4 and the appeal fields (`appeal_reasoning`, appeal timestamp) in
+Milestone 5.
 
 ---
 
